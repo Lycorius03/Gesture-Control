@@ -1,0 +1,24 @@
+# Classifier settings 分类器及其参数
+model:
+  target: gesture_control.models.gesture_former:GestureFormerClassifier
+  kwargs: {}
+
+data_root: data/jester_subset
+output_dir: artifacts/results/gesture_former
+
+batch_size: 64
+num_workers: 0
+# Frames per feature batch 每批送入特征提取器的帧数
+frame_batch_size: 64
+
+# Optimizer and training limits 优化器参数与训练上限
+learning_rate: 0.0003
+weight_decay: 0.01
+epochs: 80
+# Early stopping by validation macro-F1 用验证集 macro-F1 判断早停
+patience: 10
+max_grad_norm: 1.0
+
+seed: 42
+amp: true
+device: auto

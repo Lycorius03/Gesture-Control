@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+# Same CUDA 12.8 build pair on Windows and Linux.
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+
+# Project runtime dependencies
+numpy==2.4.6
+scikit-learn==1.9.1
+opencv-python==4.14.0.94
+streamlit==1.67.0
+pyautogui==0.9.54
+matplotlib==3.11.2
+Pillow==13.0.0
+PyYAML==6.0.3
+tqdm==4.67.1
+setuptools==80.9.0

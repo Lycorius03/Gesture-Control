@@ -1,0 +1,10 @@
+name: gesture-control
+channels:
+  - defaults
+variables:
+  PYTHONNOUSERSITE: "1"
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r requirements.txt

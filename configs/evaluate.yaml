@@ -1,0 +1,16 @@
+checkpoint: artifacts/results/gesture_mlp/best.pth
+data_root: data/jester_subset
+output_dir: artifacts/results/evaluation
+
+# Evaluation split 选择验证集或测试集
+split: validation
+batch_size: 64
+num_workers: 0
+
+# Warm up before timing 预热后开始计时
+benchmark_batch_size: 8
+warmup: 20
+repeats: 100
+
+# Test shuffled frame order 打乱帧顺序作对照
+shuffle_frames: false

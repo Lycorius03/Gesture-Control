@@ -1,0 +1,32 @@
+# Local datasets, documents, and experiment outputs
+/data/
+/docs/
+/artifacts/
+/smoke-*/
+
+# Model weights and logs
+*.pth
+*.pt
+*.ckpt
+*.log
+
+# Python caches, build outputs, and environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+/build/
+/dist/
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# Editor and OS files
+/.vscode/
+/.idea/
+.DS_Store
+Thumbs.db
