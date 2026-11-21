@@ -105,8 +105,6 @@ class Trainer:
             self.log.prepare(self.config, self.environment)
 
         for epoch in range(start_epoch + 1, self.config.epochs + 1):
-            if self.bad_epochs >= self.config.patience:
-                break
             learning_rate = self.optimizer.param_groups[0]["lr"]
             # Train before validation 先训练一轮，再在验证集上评估
             training = self.run_epoch(train_loader, epoch, training=True)
