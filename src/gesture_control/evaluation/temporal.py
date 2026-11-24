@@ -52,12 +52,12 @@ class TemporalEvaluation:
                 "std": float(np.std(values, ddof=1)) if values[0] is not None else None,
             }
         report.log.write_csv("temporal_trials.csv", trials)
-        report.log.write_json("temporal_metrics.json", {
+        return {
             "shuffle_trials": len(random_trials),
             "shuffle": statistics,
             "ordered": trials[0],
             "reverse": trials[-1],
-        })
+        }
 
     @classmethod
     def summary_row(cls, condition, trial, rows):

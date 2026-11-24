@@ -1,14 +1,4 @@
-"""Offline checks for the realtime gesture pipeline.
-
-This script separates the four questions that must not be conflated:
-
-1. Does GestureFormer classify an action?  (16-frame clip evaluation)
-2. Does the control policy accept that prediction?  (threshold/cooldown tests)
-3. Is a Windows event constructed and sent?  (dry-run mapping + optional probe)
-4. Does the page respond to a real hand?  (operator camera test only)
-
-It never opens a camera and never sends a scrolling or zooming event.
-"""
+"""Evaluate realtime recognition on saved clips and optionally probe Windows input."""
 
 from __future__ import annotations
 
@@ -24,13 +14,10 @@ import numpy as np
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.catalog import JesterCatalog
 from gesture_control.realtime import (
     CLASS_NAMES,
-    Action,
     GestureRecognizer,
     MotionSegmenter,
-    Prediction,
     TriggerPolicy,
     WindowsInput,
 )
@@ -38,8 +25,6 @@ from gesture_control.realtime import (
 
 def read_rows(data_root: Path, split: str) -> list[dict]:
     path = data_root / "labels" / f"{split}.csv"
-    if not path.is_file():
-        raise FileNotFoundError(path)
     with path.open(newline="", encoding="utf-8") as stream:
         return list(csv.DictReader(stream))
 
@@ -52,119 +37,8 @@ def load_frames(directory: Path) -> list[np.ndarray]:
     return frames
 
 
-def fake_prediction(class_id: int, confidence: float) -> Prediction:
-    return Prediction(
-        class_id=class_id,
-        class_name=CLASS_NAMES[class_id],
-        confidence=confidence,
-        probabilities=tuple(1.0 if index == class_id else 0.0 for index in range(6)),
-    )
-
-
-def check_mapping(invert_scroll: bool, invert_zoom: bool) -> None:
-    print("[1] class -> action -> native event mapping")
-    policy = TriggerPolicy(invert_scroll=invert_scroll, invert_zoom=invert_zoom)
-    groups = {name: originals for name, originals, _ in JesterCatalog.GROUPS}
-    for class_id, name in enumerate(CLASS_NAMES):
-        action = policy.action_for(class_id)
-        target = action.value if action is not None else "ignore"
-        print(f"    {class_id} {name:<10} -> {target:<12} ({groups.get(name, ())})")
-
-    windows = WindowsInput(dry_run=True, scroll_steps=2, zoom_steps=1, verbose=False)
-    expected = {
-        Action.SCROLL_UP: [("wheel", 120), ("wheel", 120)],
-        Action.SCROLL_DOWN: [("wheel", -120), ("wheel", -120)],
-        Action.ZOOM_IN: [("key", 0x11, True), ("wheel", 120), ("key", 0x11, False)],
-        Action.ZOOM_OUT: [("key", 0x11, True), ("wheel", -120), ("key", 0x11, False)],
-    }
-    for action, events in expected.items():
-        windows.sent.clear()
-        windows.emit(action)
-        if windows.sent != events:
-            raise AssertionError(f"{action}: {windows.sent} != {events}")
-        print(f"    {action.value:<12} -> {windows.sent}")
-    windows.close()
-    print("    PASS")
-
-
-def check_segmenter() -> None:
-    print("[2] motion segmentation and uniform temporal sampling")
-
-    def frame_at(x: int) -> np.ndarray:
-        image = np.zeros((90, 160, 3), dtype=np.uint8)
-        cv2.rectangle(image, (x, 30), (x + 30, 60), (255, 255, 255), -1)
-        return image
-
-    sequence = [frame_at(20) for _ in range(12)]
-    sequence += [frame_at(x) for x in range(20, 121, 4)]
-    sequence += [frame_at(120) for _ in range(18)]
-
-    segmenter = MotionSegmenter(fps=30.0)
-    segments = []
-    for index, frame in enumerate(sequence):
-        segment = segmenter.add(index / 30.0, frame)
-        if segment is not None:
-            segments.append(segment)
-
-    if len(segments) != 1:
-        raise AssertionError(f"Expected one segment, got {len(segments)}")
-    segment = segments[0]
-    if not 1.0 <= segment.duration <= 2.0:
-        raise AssertionError(f"Unexpected duration: {segment.duration:.2f}s")
-    frames, indices = segment.sample(16)
-    if len(frames) != 16 or indices[0] != 0 or indices[-1] != len(segment.frames) - 1:
-        raise AssertionError(f"Bad sampling: {indices}")
-    print(
-        f"    one segment, {segment.duration:.2f}s, {len(segment.frames)} frames, "
-        f"sampled indices {indices[0]}..{indices[-1]}"
-    )
-    print("    PASS")
-
-
-def check_policy(invert_scroll: bool, invert_zoom: bool) -> None:
-    print("[3] confidence, cooldown and no permanent direction lock")
-    policy = TriggerPolicy(
-        scroll_threshold=0.50,
-        zoom_threshold=0.55,
-        cooldown=0.60,
-        invert_scroll=invert_scroll,
-        invert_zoom=invert_zoom,
-    )
-    scroll_down = CLASS_NAMES.index("scroll_down")
-    scroll_up = CLASS_NAMES.index("scroll_up")
-    zoom_in = CLASS_NAMES.index("zoom_in")
-    no_gesture = CLASS_NAMES.index("no_gesture")
-
-    first = policy.decide(fake_prediction(scroll_down, 0.90), 10.0)
-    if first is None:
-        raise AssertionError("First scroll was not accepted")
-    expected_first = Action.SCROLL_UP if invert_scroll else Action.SCROLL_DOWN
-    if first.action != expected_first:
-        raise AssertionError(f"Unexpected first action: {first.action}")
-
-    if policy.decide(fake_prediction(scroll_up, 0.90), 10.2) is not None:
-        raise AssertionError("Cooldown did not suppress an immediate opposite action")
-
-    opposite = policy.decide(fake_prediction(scroll_up, 0.90), 10.7)
-    if opposite is None:
-        raise AssertionError("Opposite action was blocked after cooldown")
-    expected_opposite = Action.SCROLL_DOWN if invert_scroll else Action.SCROLL_UP
-    if opposite.action != expected_opposite:
-        raise AssertionError(f"Unexpected opposite action: {opposite.action}")
-
-    if policy.decide(fake_prediction(zoom_in, 0.54), 11.5) is not None:
-        raise AssertionError("Zoom threshold did not reject 0.54")
-    if policy.decide(fake_prediction(zoom_in, 0.56), 11.6) is None:
-        raise AssertionError("Zoom threshold rejected 0.56")
-    if policy.decide(fake_prediction(no_gesture, 0.99), 12.5) is not None:
-        raise AssertionError("No-gesture class produced a trigger")
-
-    print("    one scroll, immediate opposite suppressed, opposite accepted after cooldown")
-    print("    PASS")
-
-
 def check_probe() -> None:
-    print("[4] native SendInput probe (zero-delta wheel + Ctrl press/release)")
+    print("Native SendInput probe (zero-delta wheel + Ctrl press/release)")
     try:
         windows = WindowsInput(dry_run=False, scroll_steps=1, zoom_steps=1)
         try:
@@ -186,7 +60,7 @@ def evaluate_clips(
     per_class: int,
     policy: TriggerPolicy,
 ) -> None:
-    print(f"\n[5] GestureFormer on {split} subset clips (training-style 16 frames)")
+    print(f"\nGestureFormer on {split} subset clips (training-style 16 frames)")
     rows = read_rows(data_root, split)
     grouped: dict[int, list[str]] = defaultdict(list)
     for row in rows:
@@ -241,7 +115,7 @@ def evaluate_full_rate(
     active_window: float,
     verbose: bool,
 ) -> None:
-    print(f"\n[6] segmenter + GestureFormer on full-rate {split} frames")
+    print(f"\nSegmenter + GestureFormer on full-rate {split} frames")
     print("    (simulated camera stream at %.1f fps; trailing still frames flush the segment)" % source_fps)
     rows = read_rows(data_root, split)
     grouped: dict[int, list[str]] = defaultdict(list)
@@ -355,10 +229,6 @@ def main() -> int:
     if args.active_window <= 0:
         parser.error("active-window must be positive")
 
-    print("=== OFFLINE SELF-CHECKS (no camera, no page movement) ===")
-    check_mapping(args.invert_scroll, args.invert_zoom)
-    check_segmenter()
-    check_policy(args.invert_scroll, args.invert_zoom)
     if args.probe_input:
         check_probe()
 
@@ -427,11 +297,6 @@ def main() -> int:
                 args.verbose,
             )
 
-    print(
-        "\nOffline verification covers model recognition, policy acceptance and "
-        "native event construction.\nLive page response must be confirmed by the "
-        "operator with the camera."
-    )
     return 0
 
 

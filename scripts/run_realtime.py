@@ -184,7 +184,7 @@ def main() -> int:
         action="store_true",
         help="Recognize and log actions but do not send Windows input",
     )
-    parser.add_argument("--verbose", action="store_true", help="Print every prediction")
+    parser.add_argument("--verbose", action="store_true", help="Print predictions and camera status")
     parser.add_argument(
         "--debug-dir",
         help="Optional directory for 16-frame diagnostic montages (no video)",
@@ -275,7 +275,7 @@ def main() -> int:
     except RuntimeError as error:
         print(f"error: {error}", flush=True)
         return 1
-    print(f"Camera ready: {camera.describe()} (reported; measured rate appears in [status])", flush=True)
+    print(f"Camera ready: {camera.describe()}", flush=True)
     if args.startup_grace > 0:
         print(f"Startup grace: ignoring first {args.startup_grace:.1f}s for auto-exposure.", flush=True)
     if camera.actual_width and camera.actual_height:
@@ -391,19 +391,11 @@ def main() -> int:
                 trigger = trigger_queue.get(timeout=0.1)
             except queue.Empty:
                 continue
-            steps = (
-                windows.zoom_steps
-                if trigger.action in (Action.ZOOM_IN, Action.ZOOM_OUT)
-                else windows.scroll_steps
-            )
             try:
                 windows.emit(trigger.action)
             except OSError as error:
                 stats.input_errors += 1
                 print(f"[input-error] {error}", flush=True)
-            else:
-                if not args.dry_run:
-                    print(f"[input] {trigger.action.value} sent ({steps} notches)", flush=True)
 
     def guarded(name: str, target) -> None:
         try:
@@ -440,6 +432,8 @@ def main() -> int:
                     flush=True,
                 )
                 low_fps_warned = True
+            if not args.verbose:
+                continue
             prediction = stats.last_prediction
             last = (
                 f"{prediction.class_name}={prediction.confidence:.2f}"

@@ -25,8 +25,6 @@ from ..features import MobileNetFeatureExtractor
 from ..training.config import TrainingConfig
 
 CLASS_NAMES = JesterCatalog.TARGET_CLASSES
-if len(CLASS_NAMES) != 6:
-    raise RuntimeError(f"Expected six target classes, got {len(CLASS_NAMES)}")
 
 
 @dataclass(frozen=True)
@@ -44,11 +42,8 @@ class GestureRecognizer:
 
     def __init__(self, checkpoint: str | Path, device: str = "auto"):
         path = Path(checkpoint)
-        if not path.is_file():
-            raise FileNotFoundError(f"Checkpoint not found: {path}")
-
         state = torch.load(path, map_location="cpu", weights_only=True)
-        config = TrainingConfig(**state["config"])
+        config = TrainingConfig.from_dict(state["config"])
 
         # The project model sets norm_first=True, which makes PyTorch emit a
         # harmless nested-tensor warning during construction.

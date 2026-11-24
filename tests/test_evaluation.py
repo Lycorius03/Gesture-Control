@@ -130,7 +130,7 @@ class EvaluationTests(unittest.TestCase):
         with (directory / "temporal_trials.csv").open(newline="", encoding="utf-8") as stream:
             trials = list(csv.DictReader(stream))
         self.assertEqual([row["condition"] for row in trials], ["ordered"] + ["shuffle"] * 10 + ["reverse"])
-        temporal = json.loads((directory / "temporal_metrics.json").read_text())
+        temporal = json.loads((directory / "metrics.json").read_text())["temporal_ablation"]
         accuracy = torch.tensor([float(row["accuracy"]) for row in trials[1:-1]])
         self.assertAlmostEqual(temporal["shuffle"]["accuracy"]["mean"], accuracy.mean().item())
         self.assertAlmostEqual(temporal["shuffle"]["accuracy"]["std"], accuracy.std().item())

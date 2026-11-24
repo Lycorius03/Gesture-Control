@@ -33,5 +33,5 @@ python scripts/evaluate.py --config configs/evaluate.yaml
 
 - `metrics.json` 保留原有分类指标和原始混淆矩阵，新增按真实类别归一化的矩阵、平均交叉熵（`split: test` 时为 Test Loss）、六类宏平均 OvR ROC-AUC、15 个等宽区间的最高置信度 ECE，以及有效手势的漏识别率、错误动作识别率和反向手势预测比例。
 - `threshold_sensitivity.csv` 和同名图按 0.05 的步长扫描置信度阈值。真实有效手势被判为非指令或被阈值抑制时计为漏识别。真实有效手势被接受为另一指令时计为错误动作。负类误触发率以真实非指令视频为分母。
-- `temporal_ablation` 复用同一批样本的逐帧特征，评估原始帧序、10 次可复现的全帧乱序和完全逆序。`temporal_trials.csv` 保存每次的 Accuracy、Macro-F1 和反向手势预测比例，`temporal_metrics.json` 保存乱序的均值和样本标准差。反向手势指上下滚动互判或放大缩小互判，以真实有效手势总数为分母。
+- `temporal_ablation` 复用同一批样本的逐帧特征，评估原始帧序、10 次可复现的全帧乱序和完全逆序。`temporal_trials.csv` 保存每次的 Accuracy、Macro-F1 和反向手势预测比例，`metrics.json` 中的 `temporal_ablation` 保存乱序的均值和样本标准差。反向手势指上下滚动互判或放大缩小互判，以真实有效手势总数为分母。
 - `extended_benchmark` 在 `benchmark.json` 追加每段 16 帧视频的理论 FLOPs / MACs、模型权重序列化体积、独立 CPU 进程的峰值 RSS，以及同一 GPU 上的 FP32 与 FP16 AMP 延迟和吞吐量。FLOPs 按框架计数器覆盖的乘加算子统计，每次 MAC 计为 2 FLOPs。CPU 峰值包含进程启动、加载权重和一次前向。

@@ -22,7 +22,7 @@ class SubsetSelector:
         self.source = Path(source)
         self.catalog = catalog
         self.seed = seed
-        self.rejected = []
+        self.rejected_count = 0
 
     def inspect(self, row):
         video_id, label = row
@@ -56,16 +56,15 @@ class SubsetSelector:
             # Hash before copying 复制前记录原始帧哈希
             hashes = [hashlib.sha256(path.read_bytes()).hexdigest() for path in sampled]
 
-            clip = Clip(
+            return Clip(
                 video_id,
                 label,
                 [p.name for p in frames],
                 [p.name for p in sampled],
                 hashes,
             )
-            return clip, None
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            return None, {"video_id": video_id, "label": label, "reason": str(error)}
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return None
 
     def select(self):
         result = {}
@@ -87,11 +86,11 @@ class SubsetSelector:
                             raise ValueError(f"Insufficient valid clips: {split}/{label}")
 
                         offset += len(batch)
-                        for clip, rejection in pool.map(self.inspect, batch):
+                        for clip in pool.map(self.inspect, batch):
                             if clip is not None:
                                 accepted.append(clip)
                             else:
-                                self.rejected.append({"split": split, **rejection})
+                                self.rejected_count += 1
 
                     clips.extend(accepted)
                     print(f"Selected {split}: {label} = {needed}", flush=True)

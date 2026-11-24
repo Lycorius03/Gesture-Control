@@ -46,16 +46,12 @@ class SubsetBuilder:
         print("Step 1/4: selecting IDs and checking source frames", flush=True)
         clips = selector.select()
 
-        # Record selected and rejected clips 记录入选和被剔除的视频
         self.output.mkdir()
         (self.output / "ids").mkdir()
         for split, items in clips.items():
             (self.output / "ids" / (split + ".txt")).write_text(
                 "".join(clip.video_id + "\n" for clip in items), encoding="utf-8"
             )
-        (self.output / "rejected.json").write_text(
-            json.dumps(selector.rejected, indent=2), encoding="utf-8"
-        )
 
         tasks = [(split, clip) for split, items in clips.items() for clip in items]
         # Check space before trimming 裁剪前需要存放完整副本
@@ -130,7 +126,7 @@ class SubsetBuilder:
 
         report.update(
             seed=selector.seed,
-            rejected_clips=len(selector.rejected),
+            rejected_clips=selector.rejected_count,
             full_copy_bytes=required,
             sampling="numpy.linspace(0, N-1, 16, dtype=int)",
         )

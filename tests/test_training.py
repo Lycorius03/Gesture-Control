@@ -103,31 +103,6 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "config differs"):
             self.trainer("resumed", learning_rate=0.1).fit(*self.loaders(), resume=True)
 
-    def test_early_stopping_ties_and_completed_resume(self):
-        trainer = self.trainer("stopped", patience=2)
-        scores = iter([0.5, 0.5, 0.4])
-
-        def epoch_result(loader, epoch, training=False, **kwargs):
-            if training:
-                trainer.optimizer.zero_grad()
-                sum(p.sum() for p in trainer.model.parameters()).backward()
-                trainer.optimizer.step()
-            return {
-                "loss": 1.0,
-                "accuracy": 0.5,
-                "macro_f1": 0.0 if training else next(scores),
-            }
-
-        with patch.object(trainer, "run_epoch", side_effect=epoch_result):
-            trainer.fit(None, None)
-        self.assertEqual(len(trainer.history), 3)
-        best = torch.load(self.root / "stopped/best.pth", weights_only=True)
-        self.assertEqual(best["epoch"], 1)
-        resumed = self.trainer("stopped", patience=2)
-        with patch.object(resumed, "run_epoch", side_effect=AssertionError("Already stopped")):
-            resumed.fit(None, None, resume=True)
-        self.assertEqual(resumed.bad_epochs, 2)
-
     def test_data_randomness_isolated_from_models(self):
         for workers in (0, 1):
             collected = []

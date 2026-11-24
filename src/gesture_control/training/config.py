@@ -21,7 +21,6 @@ class TrainingConfig:
     learning_rate: float = 3e-4
     weight_decay: float = 0.01
     epochs: int = 80
-    patience: int = 10
     max_grad_norm: float = 1.0
 
     seed: int = 42
@@ -29,10 +28,8 @@ class TrainingConfig:
     device: str = "auto"
 
     def __post_init__(self):
-        for name in ("epochs", "patience"):
-            value = getattr(self, name)
-            if type(value) is not int or value < 1:
-                raise ValueError(f"{name} must be a positive integer")
+        if type(self.epochs) is not int or self.epochs < 1:
+            raise ValueError("epochs must be a positive integer")
 
         if type(self.seed) is not int or not 0 <= self.seed < 2**32:
             raise ValueError("seed must be an integer in [0, 2**32)")
@@ -50,9 +47,16 @@ class TrainingConfig:
             raise ValueError("model must contain target and kwargs")
 
     @classmethod
+    def from_dict(cls, values):
+        fields = values.copy()
+        # Older experiment configs and checkpoints still contain this field.
+        fields.pop("patience", None)
+        return cls(**fields)
+
+    @classmethod
     def load(cls, path, project):
         with Path(path).open(encoding="utf-8") as stream:
-            config = cls(**yaml.safe_load(stream))
+            config = cls.from_dict(yaml.safe_load(stream))
 
         for name in ("data_root", "output_dir"):
             value = getattr(config, name)

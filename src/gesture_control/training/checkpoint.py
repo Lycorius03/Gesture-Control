@@ -16,7 +16,6 @@ class CheckpointManager:
             "scheduler": trainer.scheduler.state_dict(),
             "scaler": trainer.scaler.state_dict(),
             "best_f1": trainer.best_f1,
-            "bad_epochs": trainer.bad_epochs,
             "history": trainer.history,
             "config": trainer.config.to_dict(),
             "environment": trainer.environment,
@@ -32,8 +31,10 @@ class CheckpointManager:
 
     def load(self, trainer, name, resume=False):
         state = torch.load(self.directory / name, map_location="cpu", weights_only=True)
+        saved_config = state["config"]
+        saved_config.pop("patience", None)
         # Check run settings 存档必须对应本次配置
-        if state["config"] != trainer.config.to_dict():
+        if saved_config != trainer.config.to_dict():
             raise ValueError("Checkpoint config differs; use the original experiment config")
         if resume and state["environment"] != trainer.environment:
             raise ValueError("Resume requires the same recorded runtime environment")
@@ -46,7 +47,6 @@ class CheckpointManager:
             trainer.scheduler.load_state_dict(state["scheduler"])
             trainer.scaler.load_state_dict(state["scaler"])
             trainer.best_f1 = state["best_f1"]
-            trainer.bad_epochs = state["bad_epochs"]
             trainer.history = state["history"]
             Reproducibility.restore(state["rng"])
         return state["epoch"]

@@ -15,8 +15,6 @@ frame_batch_size: 64
 learning_rate: 0.0003
 weight_decay: 0.01
 epochs: 80
-# Early stopping by validation macro-F1 用验证集 macro-F1 判断早停
-patience: 10
 max_grad_norm: 1.0
 
 seed: 42

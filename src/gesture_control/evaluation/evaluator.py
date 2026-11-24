@@ -70,7 +70,7 @@ class Evaluator:
         if state["epoch"] != best["epoch"] or state["best_f1"] != best["macro_f1"]:
             raise ValueError("Use the checkpoint selected by best validation Macro-F1")
 
-        training = TrainingConfig(**state["config"])
+        training = TrainingConfig.from_dict(state["config"])
         if device is not None:
             training.device = device
         Reproducibility.setup(training.seed)
@@ -188,12 +188,11 @@ class Evaluator:
                 }
             else:
                 baseline = metrics
+                if temporal is not None:
+                    metrics["temporal_ablation"] = temporal.write(report, metrics)
                 report.threshold_sweep(EvaluationMetrics.threshold_sweep(targets, predictions, logits))
             report.metrics(metrics, prefix)
             report.predictions(records, prefix + "predictions.csv")
-
-        if temporal is not None:
-            temporal.write(report, baseline)
 
         # Fixed batch for timing 使用固定输入批次测速
         benchmark_loader = JesterDataLoaders(

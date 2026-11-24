@@ -9,7 +9,7 @@ class ExperimentLog:
     def __init__(self, directory):
         self.directory = Path(directory)
 
-    def prepare(self, config, environment):
+    def prepare(self, config):
         if self.directory.exists() and any(self.directory.iterdir()):
             raise FileExistsError("Output directory is not empty; resume or choose a new directory")
 
@@ -18,7 +18,6 @@ class ExperimentLog:
             yaml.safe_dump(config.to_dict(), sort_keys=False),
             encoding="utf-8",
         )
-        self.write_json("environment.json", environment)
 
     def write_json(self, name, value):
         # Replace the log after writing 写完临时文件后替换日志

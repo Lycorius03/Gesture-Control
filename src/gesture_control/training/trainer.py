@@ -41,7 +41,7 @@ class Trainer:
             self.amp_dtype if self.amp_enabled else torch.float32,
         )
         self.history = []
-        self.best_f1, self.bad_epochs = float("-inf"), 0
+        self.best_f1 = float("-inf")
 
     def run_epoch(self, loader, epoch, training=False):
         self.model.train(training)
@@ -102,7 +102,7 @@ class Trainer:
             # Rebuild the log from the checkpoint 用检查点恢复每轮记录
             self.log.history(self.history)
         else:
-            self.log.prepare(self.config, self.environment)
+            self.log.prepare(self.config)
 
         for epoch in range(start_epoch + 1, self.config.epochs + 1):
             learning_rate = self.optimizer.param_groups[0]["lr"]
@@ -112,7 +112,6 @@ class Trainer:
 
             # Keep the earliest best epoch 得分并列时选最早一轮
             improved = validation["macro_f1"] > self.best_f1
-            self.bad_epochs = 0 if improved else self.bad_epochs + 1
             if improved:
                 self.best_f1 = validation["macro_f1"]
             self.history.append(
