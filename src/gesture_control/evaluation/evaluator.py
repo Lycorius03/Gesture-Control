@@ -14,6 +14,7 @@ from gesture_control.training.runtime import Reproducibility
 from .benchmark import ModelBenchmark
 from .metrics import EvaluationMetrics
 from .report import EvaluationReport
+from .temporal import TemporalEvaluation
 
 
 @dataclass
@@ -31,10 +32,15 @@ class EvaluationConfig:
     repeats: int = 100
 
     shuffle_frames: bool = False
+    temporal_ablation: bool = False
+    extended_benchmark: bool = False
 
     def __post_init__(self):
-        if self.split not in ("validation", "test") or type(self.shuffle_frames) is not bool:
-            raise ValueError("Use validation/test and a boolean shuffle_frames")
+        if self.split not in ("validation", "test"):
+            raise ValueError("Use validation or test")
+        for name in ("shuffle_frames", "temporal_ablation", "extended_benchmark"):
+            if type(getattr(self, name)) is not bool:
+                raise ValueError(f"{name} must be a boolean")
 
         minimums = {"benchmark_batch_size": 1, "warmup": 1, "repeats": 2}
         for name, minimum in minimums.items():
@@ -55,7 +61,7 @@ class EvaluationConfig:
 
 
 class Evaluator:
-    def __init__(self, config):
+    def __init__(self, config, *, device=None):
         self.config = config
         state = torch.load(config.checkpoint, map_location="cpu", weights_only=True)
 
@@ -65,6 +71,8 @@ class Evaluator:
             raise ValueError("Use the checkpoint selected by best validation Macro-F1")
 
         training = TrainingConfig(**state["config"])
+        if device is not None:
+            training.device = device
         Reproducibility.setup(training.seed)
         self.device, self.amp_enabled, self.amp_dtype = Reproducibility.device_settings(training)
 
@@ -119,8 +127,10 @@ class Evaluator:
         return rows
 
     @torch.inference_mode()
-    def collect(self, loader):
-        rows, shuffled = [], []
+    def collect(self, loader, temporal=None):
+        rows = []
+        if temporal is None and self.config.shuffle_frames:
+            temporal = TemporalEvaluation(self.training_config.seed, exhaustive=False)
         for video, targets in tqdm(loader, desc="Evaluation", unit="batch", ascii=True):
             # Match the batch to the sample list 按已处理的数量从清单取出本批样本
             start = len(rows)
@@ -130,23 +140,12 @@ class Evaluator:
                 features = self.extractor(video.to(self.device))
             rows.extend(self.records(self.classify(features), targets, samples))
 
-            if self.config.shuffle_frames:
-                # Seed by video ID 同一视频换批量后仍用同一个种子
-                permutations = []
-                for sample in samples:
-                    seed = self.training_config.seed + int(sample["video_id"])
-                    generator = torch.Generator().manual_seed(seed)
-                    permutations.append(torch.randperm(16, generator=generator))
-                # Shuffle frame order only 复用逐帧特征，只打乱帧顺序
-                orders = torch.stack(permutations)
-                # Expand indices across features 让一帧的索引适用于该帧所有特征
-                index = orders.to(self.device).unsqueeze(-1).expand_as(features)
-                logits = self.classify(features.gather(1, index))
-                shuffled.extend(self.records(logits, targets, samples, orders))
+            if temporal is not None:
+                temporal.collect(self, features, targets, samples)
 
         if len(rows) != len(loader.dataset):
             raise ValueError("Evaluation did not cover the complete split")
-        return rows, shuffled
+        return rows, temporal.shuffled[0] if self.config.shuffle_frames else []
 
     def run(self):
         config = self.config
@@ -161,8 +160,17 @@ class Evaluator:
         if config.benchmark_batch_size > len(loader.dataset):
             raise ValueError("Benchmark batch size exceeds the split size")
 
-        rows, shuffled = self.collect(loader)
+        temporal = None
+        if config.temporal_ablation:
+            temporal = TemporalEvaluation(training.seed, exhaustive=True)
+        rows, shuffled = self.collect(loader, temporal)
         model = training.model["target"].replace(":", ".")
+        training_run = Path(config.checkpoint).parent.name
+        if (
+            model == "gesture_control.models.gesture_former.GestureFormerClassifier"
+            and training_run.startswith("gesture_former_")
+        ):
+            model = training_run
         report = EvaluationReport(config.output_dir, model, config.split)
 
         # Evaluate original order first 先评测原始帧顺序，再评测乱序
@@ -171,7 +179,8 @@ class Evaluator:
                 continue
             targets = [row["true_label"] for row in records]
             predictions = [row["predicted_label"] for row in records]
-            metrics = EvaluationMetrics.compute(targets, predictions)
+            logits = [[row[f"logit_{index}"] for index in range(6)] for row in records]
+            metrics = EvaluationMetrics.compute(targets, predictions, logits)
             if prefix:
                 # Subtract the original-order score 乱序得分减去原始顺序得分
                 metrics["change_from_ordered"] = {
@@ -179,15 +188,25 @@ class Evaluator:
                 }
             else:
                 baseline = metrics
+                report.threshold_sweep(EvaluationMetrics.threshold_sweep(targets, predictions, logits))
             report.metrics(metrics, prefix)
             report.predictions(records, prefix + "predictions.csv")
+
+        if temporal is not None:
+            temporal.write(report, baseline)
 
         # Fixed batch for timing 使用固定输入批次测速
         benchmark_loader = JesterDataLoaders(
             config.data_root, config.benchmark_batch_size, config.num_workers
         )
         video, _ = next(iter(benchmark_loader.loader(config.split)))
-        benchmark = ModelBenchmark(self, config.warmup, config.repeats).run(video)
+        profiler = ModelBenchmark(self, config.warmup, config.repeats)
+        benchmark = profiler.run(video)
+        if config.extended_benchmark:
+            from .complexity import ComplexityBenchmark
+
+            benchmark["complexity"] = ComplexityBenchmark.run(config)
+            benchmark["gpu_precision_comparison"] = profiler.compare_cuda_precision(video)
         report.log.write_json("benchmark.json", benchmark)
 
         # Hash sources for comparison 对比评测时用哈希核对源码版本
@@ -200,6 +219,8 @@ class Evaluator:
             "evaluation/evaluator.py",
             "evaluation/metrics.py",
             "evaluation/benchmark.py",
+            "evaluation/complexity.py",
+            "evaluation/temporal.py",
         )
         sources = {name: report.digest(package / name) for name in source_files}
         metadata = {
@@ -223,6 +244,8 @@ class Evaluator:
                 "repeats": config.repeats,
                 "seed": training.seed,
                 "shuffle_frames": config.shuffle_frames,
+                "temporal_ablation": config.temporal_ablation,
+                "extended_benchmark": config.extended_benchmark,
             },
         }
         report.log.write_json("metadata.json", metadata)

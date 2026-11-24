@@ -49,20 +49,39 @@ class EvaluationReport:
     def metrics(self, metrics, prefix=""):
         self.log.write_json(prefix + "metrics.json", metrics)
 
-        display = ConfusionMatrixDisplay(
-            np.asarray(metrics["confusion_matrix"]),
-            display_labels=EvaluationMetrics.CLASSES,
-        )
-        figure, axis = plt.subplots(figsize=(9, 8))
-        display.plot(
-            ax=axis,
-            cmap="Blues",
-            values_format="d",
-            xticks_rotation=45,
-            colorbar=False,
-        )
+        for name, values_format in (
+            ("confusion_matrix", "d"), ("normalized_confusion_matrix", ".2f"),
+        ):
+            display = ConfusionMatrixDisplay(
+                np.asarray(metrics[name]), display_labels=EvaluationMetrics.CLASSES
+            )
+            figure, axis = plt.subplots(figsize=(9, 8))
+            display.plot(
+                ax=axis,
+                cmap="Blues",
+                values_format=values_format,
+                xticks_rotation=45,
+                colorbar=False,
+                im_kw={"vmin": 0, "vmax": 1} if name.startswith("normalized") else None,
+            )
+            figure.tight_layout()
+            figure.savefig(self.directory / (prefix + name + ".png"), dpi=160)
+            plt.close(figure)
+
+    def threshold_sweep(self, rows):
+        self.log.write_csv("threshold_sensitivity.csv", rows)
+        figure, axis = plt.subplots(figsize=(8, 4.5))
+        thresholds = [row["threshold"] for row in rows]
+        for key, label in (
+            ("miss_rate", "Miss rate"),
+            ("wrong_action_rate", "Wrong action rate"),
+            ("negative_ftr", "Negative FTR"),
+        ):
+            axis.plot(thresholds, [row[key] for row in rows], label=label)
+        axis.set(xlabel="Confidence threshold", ylabel="Rate", xlim=(0, 1), ylim=(0, 1))
+        axis.legend()
         figure.tight_layout()
-        figure.savefig(self.directory / (prefix + "confusion_matrix.png"), dpi=160)
+        figure.savefig(self.directory / "threshold_sensitivity.png", dpi=160)
         plt.close(figure)
 
     def curves(self, path):
@@ -136,6 +155,11 @@ class EvaluationReport:
                     "peak_allocated_bytes": full["throughput"]["peak_allocated_bytes"],
                     "classifier_trainable_parameters": bench["classifier_trainable_parameters"],
                     "total_parameters": bench["total_parameters"],
+                    "loss": metrics.get("loss"),
+                    "macro_roc_auc_ovr": metrics.get("macro_roc_auc_ovr"),
+                    "ece": metrics.get("ece"),
+                    "miss_rate": metrics.get("miss_rate"),
+                    "wrong_action_rate": metrics.get("wrong_action_rate"),
                 }
             )
         # Require matching conditions 同一条件才能比较
@@ -154,6 +178,11 @@ class EvaluationReport:
                 "accuracy": "Accuracy",
                 "macro_f1": "Macro-F1",
                 "negative_ftr": "Negative FTR",
+                "loss": "Loss",
+                "macro_roc_auc_ovr": "Macro ROC-AUC (OvR)",
+                "ece": "ECE",
+                "miss_rate": "Miss rate",
+                "wrong_action_rate": "Wrong action rate",
                 "classifier_trainable_parameters": "Trainable head parameters",
                 "total_parameters": "Total parameters",
             },

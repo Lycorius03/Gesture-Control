@@ -116,6 +116,7 @@ class EvaluationTests(unittest.TestCase):
                 EvaluationMetrics.compute(targets, predictions)
 
     def test_full_run_preserves_weights_and_ids(self):
+        self.config.temporal_ablation = True
         evaluator, directory = self.run_evaluation()
         with (directory / "predictions.csv").open(newline="", encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream))
@@ -123,6 +124,16 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual([int(row["true_label"]) for row in rows], list(range(6)))
         self.assertEqual(len([key for key in rows[0] if key.startswith("logit_")]), 6)
         self.assertTrue((directory / "confusion_matrix.png").is_file())
+        self.assertTrue((directory / "normalized_confusion_matrix.png").is_file())
+        self.assertTrue((directory / "threshold_sensitivity.png").is_file())
+        self.assertTrue((directory / "shuffled_predictions.csv").is_file())
+        with (directory / "temporal_trials.csv").open(newline="", encoding="utf-8") as stream:
+            trials = list(csv.DictReader(stream))
+        self.assertEqual([row["condition"] for row in trials], ["ordered"] + ["shuffle"] * 10 + ["reverse"])
+        temporal = json.loads((directory / "temporal_metrics.json").read_text())
+        accuracy = torch.tensor([float(row["accuracy"]) for row in trials[1:-1]])
+        self.assertAlmostEqual(temporal["shuffle"]["accuracy"]["mean"], accuracy.mean().item())
+        self.assertAlmostEqual(temporal["shuffle"]["accuracy"]["std"], accuracy.std().item())
         self.assertFalse(evaluator.model.training)
         for key, value in self.model.state_dict().items():
             torch.testing.assert_close(value, evaluator.model.state_dict()[key], rtol=0, atol=0)
@@ -132,6 +143,29 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(benchmark["full_model"]["throughput"]["batch_size"], 2)
         self.assertGreater(benchmark["full_model"]["throughput"]["videos_per_second"], 0)
         self.assertIsNone(benchmark["full_model"]["latency"]["peak_allocated_bytes"])
+
+    def test_score_metrics_and_action_rates(self):
+        targets = list(range(6))
+        logits = 3 * torch.eye(6, dtype=torch.float64)
+        scores = EvaluationMetrics.compute(targets, targets, logits.numpy())
+        cross_entropy = nn.functional.cross_entropy(logits, torch.arange(6)).item()
+        self.assertAlmostEqual(scores["loss"], cross_entropy)
+        self.assertEqual(scores["macro_roc_auc_ovr"], 1.0)
+        self.assertAlmostEqual(scores["ece"], 1 - logits.softmax(1)[0, 0].item())
+        self.assertEqual(scores["normalized_confusion_matrix"], torch.eye(6).tolist())
+
+        predictions = [1, 4, 0, 3, 0, 5]
+        logits = logits[predictions].numpy()
+        scores = EvaluationMetrics.compute(targets, predictions, logits)
+        self.assertEqual(scores["miss_rate"], 0.25)
+        self.assertEqual(scores["wrong_action_rate"], 0.5)
+        self.assertEqual(scores["reverse_action_rate"], 0.25)
+        sweep = EvaluationMetrics.threshold_sweep(targets, predictions, logits)
+        for key in ("miss_rate", "wrong_action_rate", "negative_ftr"):
+            self.assertEqual(sweep[0][key], scores[key])
+        self.assertEqual(sweep[-1]["miss_rate"], 1.0)
+        self.assertEqual(sweep[-1]["negative_ftr"], 0.0)
+        self.assertIsNone(EvaluationMetrics.compute([0], [1], logits[:1])["macro_roc_auc_ovr"])
 
     def test_permutations_are_independent_of_batch_size(self):
         evaluator = self.evaluator()

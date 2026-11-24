@@ -63,6 +63,25 @@ class ModelBenchmark:
         return result
 
     @torch.inference_mode()
+    def compare_cuda_precision(self, video):
+        if self.device.type != "cuda":
+            return None
+
+        evaluator = self.evaluator
+        video = video.to(self.device)
+        comparison = {}
+        for precision, amp in (("fp32", False), ("fp16_amp", True)):
+            def forward(batch):
+                with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+                    return evaluator.model(evaluator.extractor(batch))
+
+            comparison[precision] = {
+                "latency": self.measure(forward, video[:1], latency=True),
+                "throughput": self.measure(forward, video, latency=False),
+            }
+        return comparison
+
+    @torch.inference_mode()
     def run(self, video):
         evaluator = self.evaluator
         measurements = {}

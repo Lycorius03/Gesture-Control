@@ -31,7 +31,7 @@ class GestureFormerClassifier(nn.Module):
             batch_first=True,
             norm_first=True, 
         )
-        self.encoder_layer.self_attn.dropout = 0.0
+        self.encoder_layer.self_attn.dropout = 0.05
         
         self.transformer = nn.TransformerEncoder(
             encoder_layer=self.encoder_layer,

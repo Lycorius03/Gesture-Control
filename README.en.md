@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-This project classifies Jester video clips into six classes: scroll up, scroll down, zoom in, zoom out, no gesture, and other. GestureMLP and GestureFormer share a frozen MobileNetV3-Small feature extractor and take 16 frames per clip. The project includes training, offline evaluation, camera inference, and desktop controls.
+This project classifies Jester video clips into six classes: scroll up, scroll down, zoom in, zoom out, no gesture, and other. GestureMLP and GestureFormer share a frozen MobileNetV3-Small feature extractor and take 16 frames per clip. The project includes training and offline evaluation.
 
 ## Setup and data
 
@@ -19,15 +19,12 @@ Extract the Jester V1 frames into `data/20bn-jester-v1/`. Put the official label
 python scripts/build_subset.py
 ```
 
-## Training, evaluation, and inference
+## Training and evaluation
 
 ```bash
 python scripts/train.py --config configs/train.yaml
 python scripts/train.py --config configs/train_former.yaml
 python scripts/evaluate.py --config configs/evaluate.yaml
-python scripts/infer_camera.py --checkpoint artifacts/results/gesture_former/best.pth
 ```
 
 The training commands run GestureMLP and GestureFormer, respectively, and save the best checkpoints by validation Macro-F1. Evaluation defaults to the GestureMLP checkpoint and validation split. Use `--checkpoint` to select another checkpoint. Set `split: test` in the [evaluation config](configs/evaluate.yaml) to evaluate the test split. Outputs are saved under `artifacts/results/`.
-
-The camera command prints six class probabilities. The [desktop control module](src/gesture_control/control/) provides scrolling and zooming.

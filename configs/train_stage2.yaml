@@ -1,0 +1,15 @@
+data_root: data/jester_stage2
+output_dir: artifacts/results/stage2_full_jester_5ep
+
+batch_size: 64
+num_workers: 0
+frame_batch_size: 64
+
+learning_rate: 0.00003
+weight_decay: 0.01
+epochs: 5
+max_grad_norm: 1.0
+
+seed: 42
+amp: true
+device: auto
