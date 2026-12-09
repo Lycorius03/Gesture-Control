@@ -41,9 +41,9 @@ def chart(fig, title, *, x=None, y=None, height=310, percent=False, key=None, he
                         config={"displaylogo": False, "scrollZoom": False})
 
 
-def bars(frame, x, y, *, number=".3f"):
+def bars(frame, x, y, *, number=".3f", models=MODELS):
     fig = go.Figure()
-    for model, name in MODELS.items():
+    for model, name in models.items():
         rows = frame[frame.model == model]
         if not rows.empty:
             fig.add_bar(x=rows[x], y=rows[y], name=name, marker_color=COLORS[model],

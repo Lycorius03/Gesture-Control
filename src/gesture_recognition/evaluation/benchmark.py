@@ -189,6 +189,7 @@ def benchmark_cpu(checkpoint, dataset_root, settings, profiled):
 
 
 def benchmark(inventory, dataset_name, dataset, settings):
+    inventory = [checkpoint for checkpoint in inventory if checkpoint.model != "gesture_former_0_05"]
     count = settings.benchmark_batch_size
     if len(dataset) < count:
         raise ValueError("Benchmark batch exceeds the Jester test split")

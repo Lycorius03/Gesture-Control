@@ -1,7 +1,7 @@
 import plotly.graph_objects as go
 import streamlit as st
 
-from data import BASELINE, DEFAULT, MODELS, PRECISIONS, complexity, curves, metrics as scores, timings
+from data import BASELINE, DEFAULT, INFERENCE_MODELS, PRECISIONS, complexity, curves, metrics as scores, timings
 from ui import COLORS, bars, card, chart, metrics
 
 
@@ -17,11 +17,11 @@ STAGE, DATASET = 2, "jester_stage2_test"
 
 def model_size(sizes, classification):
     st.header("模型规模与计算复杂度")
+    order = list(INFERENCE_MODELS)
+    labels = list(INFERENCE_MODELS.values())
+    colors = [COLORS[name] for name in order]
     left, right = st.columns(2)
     with left:
-        order = list(MODELS)
-        labels = list(MODELS.values())
-        colors = [COLORS[name] for name in order]
         total, trainable = sizes.loc[order, "parameters"], sizes.loc[order, "trainable_parameters"]
         fig = go.Figure()
         for name, values, pattern in [("冻结参数", total - trainable, "/"), ("可训练参数", trainable, "")]:
@@ -38,18 +38,18 @@ def model_size(sizes, classification):
         chart(fig, "Parameter Composition", x="Parameters (M)",
               help="参数量包含冻结特征提取器及分类头。")
     with right:
-        values = sizes.reindex(MODELS).flops / 1e9
+        values = sizes.loc[order, "flops"] / 1e9
         fig = go.Figure(go.Bar(
-            x=values, y=list(MODELS.values()), orientation="h", marker_color=[COLORS[m] for m in MODELS],
+            x=values, y=labels, orientation="h", marker_color=colors,
             text=[f"{value:.3f} G" for value in values], textposition="outside", cliponaxis=False,
             hovertemplate="%{y} · %{x:.4f} GFLOPs<extra></extra>",
         ))
         fig.update_yaxes(autorange="reversed")
         fig.update_xaxes(range=[0, values.max() * 1.19])
         differences = "\n\n".join(
-            f"{MODELS[model]} 相对 GestureMLP 的 FLOPs 变化为 {(values[model] / values[BASELINE] - 1):+.2%}，"
+            f"{INFERENCE_MODELS[model]} 相对 GestureMLP 的 FLOPs 变化为 {(values[model] / values[BASELINE] - 1):+.2%}，"
             f"Macro-F1 变化为 {(classification.loc[model, 'macro_f1'] - classification.loc[BASELINE, 'macro_f1']) * 100:+.2f} pp。"
-            for model in MODELS if model != BASELINE
+            for model in order if model != BASELINE
         )
         chart(fig, "Computational Complexity", x="FLOPs (G)",
               help=f"按计数器覆盖的完整模型算子统计，1 MAC 计 2 FLOPs。\n\n{differences}")
@@ -84,7 +84,7 @@ def gpu_charts(gpu):
                     continue
                 plotted = rows.assign(Precision=rows.precision.map(PRECISIONS),
                                       memory=rows.peak_allocated_bytes / MIB)
-                fig = bars(plotted, "Precision", field, number=".2f")
+                fig = bars(plotted, "Precision", field, number=".2f", models=INFERENCE_MODELS)
                 fig.update_xaxes(categoryorder="array", categoryarray=list(PRECISIONS.values()))
                 chart(fig, f"{title} · Batch {int(rows.batch_size.iloc[0])}",
                       y=unit, height=245, key=f"gpu-{title}")
@@ -103,13 +103,15 @@ def cpu_charts(cpu):
     batch = f"Batch {int(timing.batch_size.iloc[0])}"
     left, middle, right = st.columns(3)
     with left:
-        chart(bars(latency, "statistic", "ms", number=".2f"), "Average & P95 Latency", y="ms", height=245)
+        chart(bars(latency, "statistic", "ms", number=".2f", models=INFERENCE_MODELS),
+              "Average & P95 Latency", y="ms", height=245)
     with middle:
-        chart(bars(throughput.assign(batch=batch), "batch", "videos_per_second", number=".2f"),
+        chart(bars(throughput.assign(batch=batch), "batch", "videos_per_second",
+                   number=".2f", models=INFERENCE_MODELS),
               "Throughput", y="samples/s", height=245)
     with right:
         chart(bars(rss.assign(batch=batch, memory=rss.cpu_peak_rss_bytes / MIB),
-                   "batch", "memory", number=".2f"),
+                   "batch", "memory", number=".2f", models=INFERENCE_MODELS),
               "Process Peak RSS", y="MiB", height=245,
               help="取同一模型延迟和吞吐记录中的较高值，包含进程和运行库开销。")
 
@@ -138,13 +140,13 @@ def tradeoff(gpu, sizes, classification):
     y = right.selectbox("分类指标", list(performance))
     if y == "Macro AP":
         result = curves(STAGE, DATASET, precision)
-        vertical = {model: result[model]["Macro-average"]["ap"] for model in MODELS}
+        vertical = {model: result[model]["Macro-average"]["ap"] for model in INFERENCE_MODELS}
     else:
         vertical = classification[performance[y]]
     batch = throughput.batch_size.iloc[0] if x.startswith("Throughput") else latency.batch_size.iloc[0]
     condition = f"测速使用 Batch {int(batch)}。" if x in list(efficiency)[:4] else ""
     fig = go.Figure()
-    for model, name in MODELS.items():
+    for model, name in INFERENCE_MODELS.items():
         params = sizes.loc[model, "parameters"]
         fig.add_scatter(
             x=[efficiency[x][model]], y=[vertical[model]], mode="markers", name=name,
@@ -167,7 +169,7 @@ def render_efficiency():
     size = sizes.loc[DEFAULT]
     gpu_latency = gpu.query("model == @DEFAULT and precision == 'fp32' and measurement == 'latency'").iloc[0]
     cpu_latency = cpu.query("model == @DEFAULT and measurement == 'latency'").iloc[0]
-    model = f"{MODELS[DEFAULT]}（Stage {STAGE}）"
+    model = f"{INFERENCE_MODELS[DEFAULT]}（Stage {STAGE}）"
     metrics([
         ("Total Parameters", f"{size.parameters / 1e6:.3f} M", f"{model} 的完整模型参数量。"),
         ("FLOPs", f"{size.flops / 1e9:.3f} G", f"{model} 单段完整模型前向的运算量。"),

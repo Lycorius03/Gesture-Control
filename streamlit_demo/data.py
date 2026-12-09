@@ -27,6 +27,7 @@ MODELS = {
     "gesture_former_0_05": "GestureFormer-0.05",
 }
 BASELINE, DEFAULT, _ = MODELS
+INFERENCE_MODELS = {BASELINE: MODELS[BASELINE], DEFAULT: "Gestrueformer"}
 PRECISIONS = {"fp32": "FP32", "fp16_amp": "FP16 AMP", "bf16_amp": "BF16 AMP"}
 
 
@@ -56,7 +57,8 @@ def metrics(stage, dataset):
 
 
 def benchmark():
-    return evaluation("benchmark").query("scope == 'full_model'")
+    table = evaluation("benchmark").query("scope == 'full_model'")
+    return table[table.record.eq("complexity") | table.model.isin(INFERENCE_MODELS)]
 
 
 def complexity():

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from data import DEFAULT, MODELS, PRECISIONS, complexity, metrics as scores, timings
+from data import DEFAULT, INFERENCE_MODELS, MODELS, PRECISIONS, complexity, metrics as scores, timings
 from ui import metrics
 
 
@@ -23,14 +23,15 @@ summary = scores(2, "jester_stage2_test").loc[DEFAULT]
 size = complexity().loc[DEFAULT]
 gpu = timings(2, "cuda").query("model == @DEFAULT and precision == 'fp32' and measurement == 'latency'").iloc[0]
 model = f"{MODELS[DEFAULT]}（Stage 2）"
+inference_model = f"{INFERENCE_MODELS[DEFAULT]}（Stage 2）"
 test = f"{model} 在 Jester 全量测试集上的结果，共 {int(summary.samples):,} 段。评估使用 CUDA {PRECISIONS[summary.precision]}。"
 st.header("模型表现")
 metrics([
     ("Test Accuracy", f"{summary.accuracy:.2%}", test),
     ("Macro ROC-AUC", f"{summary.macro_roc_auc_ovr:.4f}", test),
-    ("Total Parameters", f"{size.parameters / 1e6:.3f} M", f"{model} 的完整模型参数量，含冻结特征提取器。"),
+    ("Total Parameters", f"{size.parameters / 1e6:.3f} M", f"{inference_model} 的完整模型参数量，含冻结特征提取器。"),
     ("GPU Inference Latency", f"{gpu.mean_ms:.3f} ms",
-     f"{model} 的完整模型前向均值。{gpu.hardware}，FP32，Batch {int(gpu.batch_size)}。"),
+     f"{inference_model} 的完整模型前向均值。{gpu.hardware}，FP32，Batch {int(gpu.batch_size)}。"),
 ])
 
 st.header("操作演示")
