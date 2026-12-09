@@ -1,8 +1,28 @@
 # 动态手势识别与网页控制
 
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](environment.yml)
+[![PyTorch 2.11](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](requirements.txt)
+[![演示界面 Streamlit](https://img.shields.io/badge/Demo-Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)](#运行演示)
+[![骨干网络 MobileNetV3-Small](https://img.shields.io/badge/Backbone-MobileNetV3--Small-2563EB?style=flat-square)](#方法与结果)
+[![数据集 20BN-Jester 与 IPN-Hand](https://img.shields.io/badge/Datasets-20BN--Jester_%2B_IPN--Hand-2E7D32?style=flat-square)](#数据集)
+[![Jester 六分类测试准确率 84.17%](https://img.shields.io/badge/Jester_Accuracy-84.17%25-0074B8?style=flat-square)](#方法与结果)
+
 [English](README.en.md)
 
 系统从短视频识别六类动作（上挥、下挥、放大、缩小、无手势和其他），并在本机 Streamlit 页面上把上挥和下挥转换为滚动操作。项目用同一套输入比较 GestureMLP 与 GestureFormer，检验时序建模对识别的影响。
+
+## 数据集
+
+**20BN-Jester v1** 用于两阶段训练、验证和测试。项目沿用官方划分，将原始 27 个类别合并为上挥、下挥、放大、缩小、无手势和其他六类。下表为实际实验使用的片段数。[官方下载与标注](https://www.qualcomm.com/developer/software/jester-dataset/downloads)
+
+| 实验数据 | 训练 | 验证 | 测试 |
+| --- | ---: | ---: | ---: |
+| Stage 1 子集 | 8,000 | 1,000 | 1,000 |
+| Stage 2 扩展集 | 68,035 | 14,785 | 14,727 |
+
+**IPN-Hand** 用于跨数据集评估。将 Jester 训练好的权重直接用于从连续视频中切出的片段，统一为上挥、下挥、放大、缩小和非目标动作五类。共使用 5,560 段有效片段，其中 3,974 段来自 IPN-Hand 的官方训练划分，1,586 段来自官方测试划分。两部分均只用于评估。[数据集与标注](https://gibranbenitez.github.io/IPN_Hand/)
+
+本地将 Jester 原始帧和官方标注分别放在 `data/20bn-jester-v1/`、`data/jester_labels/`，将 IPN-Hand 视频放在 `data/ipn-hand/`。Stage 1 子集可使用 [build_subset.py](scripts/build_subset.py) 构建。
 
 ## 运行演示
 
