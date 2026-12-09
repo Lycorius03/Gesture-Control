@@ -1,7 +1,0 @@
-checkpoint: artifacts/results/stage2_full_jester_15ep/gesture_mlp/best.pth
-data_root: data/jester_stage2
-output_dir: artifacts/results/stage2_full_jester_15ep/evaluation/jester
-
-split: test
-batch_size: 64
-num_workers: 0

@@ -5,7 +5,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.training.stage2 import MODELS, train_stage2
+from gesture_recognition.training.stage2 import MODELS, train_stage2
 
 
 def main():

@@ -5,11 +5,11 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.catalog import JesterCatalog
-from gesture_control.data.loaders import JesterDataLoaders
-from gesture_control.features import MobileNetFeatureExtractor
-from gesture_control.training import Trainer, TrainingConfig
-from gesture_control.training.runtime import Reproducibility
+from gesture_recognition.data.catalog import JesterCatalog
+from gesture_recognition.data.dataset import jester_loader
+from gesture_recognition.features import MobileNetFeatureExtractor
+from gesture_recognition.training import Trainer, TrainingConfig
+from gesture_recognition.training.runtime import Reproducibility
 
 
 def main():
@@ -27,9 +27,12 @@ def main():
     extractor = MobileNetFeatureExtractor(config.frame_batch_size, pretrained=not args.resume)
     trainer = Trainer(config, model, extractor)
 
-    loaders = JesterDataLoaders(config.data_root, config.batch_size, config.num_workers)
+    train_loader, validation_loader = (
+        jester_loader(config.data_root, split, config.batch_size, config.num_workers)
+        for split in ("train", "validation")
+    )
     # Select weights on validation 用验证集挑选权重
-    trainer.fit(loaders.loader("train"), loaders.loader("validation"), args.resume)
+    trainer.fit(train_loader, validation_loader, args.resume)
 
 
 if __name__ == "__main__":

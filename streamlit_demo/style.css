@@ -1,0 +1,38 @@
+.stMainBlockContainer { max-width: 83rem; padding-top: 5rem; padding-bottom: 4rem; }
+[data-testid="stHeader"] { background: #fff; border-bottom: 1px solid #e2e8f0; }
+[data-testid="stTopNavLink"] { font-weight: 600; }
+[data-testid="stTopNavLink"][aria-current="page"] { background: #eff6ff; color: #2563eb; }
+[class*="st-key-card-"], .st-key-kpi [data-testid="stMetric"] { background: #fff; }
+.st-key-kpi [data-testid="stMetric"] { min-height: 6.6rem; }
+[data-testid="stMetricValue"] { color: #172033; font-weight: 700; font-variant-numeric: tabular-nums; }
+.st-key-kpi-positive [data-testid="stMetricValue"] { color: #15803d; }
+.st-key-kpi-negative [data-testid="stMetricValue"] { color: #dc2626; }
+.stMain h1, .stMain h2, .stMain h3 { color: #172033; }
+.stMain h1 { letter-spacing: -.035em; }
+.stMain h2 { font-size: 1.45rem; padding-top: 1.05rem; }
+.stMain h3 { font-size: 1.08rem; }
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(1.8rem, 6vw, 5.25rem);
+  align-items: center;
+  border-bottom: 1px solid #dbe4ef;
+  padding: clamp(1.65rem, 5vw, 4rem) 0 clamp(2rem, 5vw, 4rem);
+}
+.hero h1 { font-size: clamp(2.45rem, 5vw, 4.5rem); margin: 0 0 .9rem; padding: 0; line-height: 1.15; }
+.hero p { max-width: 40rem; margin: 0; color: #475569; line-height: 1.7; }
+.hero p:first-of-type { margin-bottom: .75rem; color: #24334a; font-size: clamp(1rem, 1.5vw, 1.22rem); }
+.stMain .overview-pipeline { margin: 0; padding: 0; list-style: none; }
+.overview-pipeline li + li { margin-top: 1.18rem; }
+.overview-pipeline strong, .overview-pipeline span { display: block; }
+.overview-pipeline strong { color: #172033; }
+.overview-pipeline span { margin-top: .16rem; color: #334155; }
+.figure-scroll { overflow-x: auto; }
+.figure-scroll img { display: block; width: 100%; min-width: 52rem; height: auto; margin-inline: auto; }
+.st-key-card-mapping .figure-scroll img { min-width: 0; max-width: 46rem; }
+.frame-strip { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: .35rem; }
+.frame-strip span { display: grid; place-items: center; min-height: 2.5rem; border: 1px solid #dbeafe; border-radius: 5px; background: #eff6ff; color: #1d4ed8; font-size: .85rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; padding-top: 1.3rem; }
+  .frame-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}

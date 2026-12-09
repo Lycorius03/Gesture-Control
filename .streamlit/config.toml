@@ -1,0 +1,15 @@
+[server]
+address = "127.0.0.1"
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#334155"
+borderColor = "#E2E8F0"
+baseRadius = "0.5rem"

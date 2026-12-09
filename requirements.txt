@@ -7,8 +7,7 @@ torchvision==0.26.0+cu128
 # Project runtime dependencies
 numpy==2.4.6
 scikit-learn==1.9.1
-matplotlib==3.11.2
+opencv-python-headless==4.14.0.94
 Pillow==13.0.0
 PyYAML==6.0.3
 tqdm==4.67.1
-setuptools==80.9.0

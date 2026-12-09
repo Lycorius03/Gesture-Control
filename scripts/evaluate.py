@@ -4,34 +4,25 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
+sys.dont_write_bytecode = True
 
-from gesture_control.evaluation import EvaluationConfig, Evaluator
-from gesture_control.evaluation.report import EvaluationReport
+import yaml
+
+from gesture_recognition.evaluation.matrix import RESULTS, EvaluationSettings, run_matrix
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate or compare gesture classifiers")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--config", type=Path)
-    mode.add_argument("--compare", nargs="+", type=Path)
-    parser.add_argument("--checkpoint", type=Path, help="Override the configured best.pth")
-    parser.add_argument("--output", type=Path)
+    parser = argparse.ArgumentParser(description="Evaluate six checkpoints across three test datasets")
+    parser.add_argument("--config", type=Path, default=PROJECT / "configs/evaluate.yaml")
+    parser.add_argument("--output", type=Path, default=PROJECT / RESULTS / "evaluation")
     args = parser.parse_args()
 
-    # Compare saved runs 读取已有评测结果
-    if args.compare:
-        if args.checkpoint is not None:
-            parser.error("--checkpoint requires evaluation mode")
-        if args.output is None:
-            parser.error("--compare requires --output pointing to a new directory")
-        print(EvaluationReport.compare(args.compare, args.output))
-    else:
-        if args.output is not None:
-            parser.error("Set output_dir in the evaluation config")
-        config = EvaluationConfig.load(args.config or PROJECT / "configs/evaluate.yaml", PROJECT)
-        if args.checkpoint is not None:
-            config.checkpoint = str((PROJECT / args.checkpoint).resolve())
-        print(Evaluator(config).run())
+    output = args.output.resolve()
+    if output.exists():
+        parser.error(f"Choose a new evaluation output directory: {output}")
+    with args.config.open(encoding="utf-8") as stream:
+        settings = EvaluationSettings(**yaml.safe_load(stream))
+    run_matrix(PROJECT, output, settings)
 
 
 if __name__ == "__main__":

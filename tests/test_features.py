@@ -10,8 +10,8 @@ from torchvision.models import mobilenet_v3_small
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.transforms import VideoPreprocessor
-from gesture_control.features import MobileNetFeatureExtractor
+from gesture_recognition.data.transforms import VideoPreprocessor
+from gesture_recognition.features import MobileNetFeatureExtractor
 
 
 class FeatureTests(unittest.TestCase):

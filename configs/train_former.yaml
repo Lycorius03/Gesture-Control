@@ -1,6 +1,6 @@
 # Classifier settings 分类器及其参数
 model:
-  target: gesture_control.models.gesture_former:GestureFormerClassifier
+  target: gesture_recognition.models.gesture_former:GestureFormerClassifier
   kwargs: {}
 
 data_root: data/jester_subset

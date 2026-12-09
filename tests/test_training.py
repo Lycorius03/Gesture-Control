@@ -13,11 +13,11 @@ from torch.utils.data import DataLoader, Dataset
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.models.gesture_former import GestureFormerClassifier
-from gesture_control.models.gesture_mlp import MLPClassifier
-from gesture_control.training import Trainer, TrainingConfig
-from gesture_control.training.metrics import ClassificationMetrics
-from gesture_control.training.runtime import Reproducibility
+from gesture_recognition.models.gesture_former import GestureFormerClassifier
+from gesture_recognition.models.gesture_mlp import MLPClassifier
+from gesture_recognition.training import Trainer, TrainingConfig
+from gesture_recognition.training.metrics import ClassificationMetrics
+from gesture_recognition.training.runtime import Reproducibility
 
 
 class RandomFeatures(Dataset):

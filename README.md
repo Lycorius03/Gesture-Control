@@ -1,37 +1,47 @@
-# 手势识别与控制
+# 动态手势识别与网页控制
 
-简体中文 · [English](README.en.md)
+[English](README.en.md)
 
-基于 Jester 视频数据集识别六类动作，包括向上滚动、向下滚动、放大、缩小、无手势和其他动作。GestureMLP 和 GestureFormer 共用冻结的 MobileNetV3-Small 特征提取器，每次处理 16 帧。项目包含模型训练与离线评估。
+系统从短视频识别六类动作（上挥、下挥、放大、缩小、无手势和其他），并在本机 Streamlit 页面上把上挥和下挥转换为滚动操作。项目用同一套输入比较 GestureMLP 与 GestureFormer，检验时序建模对识别的影响。
 
-## 环境与数据
+## 运行演示
 
-在项目根目录运行以下命令。
+在仓库根目录执行。已有 `gesture-control` 环境时可跳过第一行。
 
 ```bash
 conda env create -f environment.yml
 conda activate gesture-control
+python -m pip install -r streamlit_demo/requirements.txt
+python -m streamlit run streamlit_demo/app.py
 ```
 
-将 Jester V1 原始帧解压到 `data/20bn-jester-v1/`，将官方标签文件 `labels.csv`、`train.csv`、`validation.csv`、`test.csv` 和 `test-answers.csv` 放入 `data/jester_labels/`。运行以下命令生成子集，已有 `data/jester_subset/` 时可跳过。子集沿用官方划分，包含 8,000 个训练样本、1,000 个验证样本和 1,000 个测试样本。
+打开 [本地展示页](http://127.0.0.1:8501)，可以查看模型结构、实验结果和推理性能。在接有摄像头的 Windows 电脑上打开「手势控制」开关，上挥使页面向下滚动，下挥使页面向上滚动。
+
+## 方法与结果
+
+每个片段均匀采样 16 帧，再由冻结的 MobileNetV3-Small 逐帧提取特征。GestureMLP 展平帧特征并分类，GestureFormer 用可学习位置嵌入和自注意力建模帧间关系。两者先在 Jester 子集上训练，再在扩大后的训练集上继续训练。
+
+下表使用 Stage 2 权重，在同一批 14,727 段 Jester 测试片段上以 CUDA BF16 AMP 评估。模型名后的数字是注意力 Dropout。
+
+| 模型 | Accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| GestureMLP | 76.49% | 71.30% |
+| GestureFormer 0.0 | **84.17%** | **80.77%** |
+| GestureFormer 0.05 | 83.67% | 80.37% |
+
+实验还包括 [帧顺序消融](artifacts/results/evaluation/temporal_ablation.csv)、[IPN-Hand 跨数据集评估](artifacts/results/evaluation/metrics.csv)和 [CPU/GPU 推理测速](artifacts/results/evaluation/benchmark.csv)。
+
+## 权重与实验复现
+
+仓库提供两个训练阶段各三份按验证集 Macro-F1 选取的 `best.pth`。演示默认使用 [Stage 2 GestureFormer 0.0](artifacts/results/stage2_full_jester_15ep/gesture_former_0_0/best.pth)。
+
+- [Stage 1](artifacts/results) · `gesture_mlp`、`gesture_former_0_0`、`gesture_former_0_05`
+- [Stage 2](artifacts/results/stage2_full_jester_15ep) · 同三种模型，继续训练 15 轮
+
+使用已发布权重重跑评估时，请在本地准备 `data/jester_subset/`、`data/jester_stage2/`、`data/ipn-hand/` 和 IPN-Hand 的片段索引 `artifacts/results/ipn_hand/index/manifest.csv`。评估参数见 [evaluate.yaml](configs/evaluate.yaml)。
 
 ```bash
-python scripts/build_subset.py
+python scripts/evaluate.py --output artifacts/results/evaluation_rerun
 ```
 
-## 训练与评估
-
-```bash
-python scripts/train.py --config configs/train.yaml
-python scripts/train.py --config configs/train_former.yaml
-python scripts/evaluate.py --config configs/evaluate.yaml
-```
-
-两条训练命令分别训练 GestureMLP 和 GestureFormer，按验证集 Macro-F1 保存最优权重。评估默认读取 GestureMLP 权重并使用验证集。可通过 `--checkpoint` 指定其他权重，也可在 [评估配置](configs/evaluate.yaml) 中设置 `split: test` 来评估测试集。训练和评估结果保存在 `artifacts/results/`。
-
-### 离线评估结果
-
-- `metrics.json` 保留原有分类指标和原始混淆矩阵，新增按真实类别归一化的矩阵、平均交叉熵（`split: test` 时为 Test Loss）、六类宏平均 OvR ROC-AUC、15 个等宽区间的最高置信度 ECE，以及有效手势的漏识别率、错误动作识别率和反向手势预测比例。
-- `threshold_sensitivity.csv` 和同名图按 0.05 的步长扫描置信度阈值。真实有效手势被判为非指令或被阈值抑制时计为漏识别。真实有效手势被接受为另一指令时计为错误动作。负类误触发率以真实非指令视频为分母。
-- `temporal_ablation` 复用同一批样本的逐帧特征，评估原始帧序、10 次可复现的全帧乱序和完全逆序。`temporal_trials.csv` 保存每次的 Accuracy、Macro-F1 和反向手势预测比例，`metrics.json` 中的 `temporal_ablation` 保存乱序的均值和样本标准差。反向手势指上下滚动互判或放大缩小互判，以真实有效手势总数为分母。
-- `extended_benchmark` 在 `benchmark.json` 追加每段 16 帧视频的理论 FLOPs / MACs、模型权重序列化体积、独立 CPU 进程的峰值 RSS，以及同一 GPU 上的 FP32 与 FP16 AMP 延迟和吞吐量。FLOPs 按框架计数器覆盖的乘加算子统计，每次 MAC 计为 2 FLOPs。CPU 峰值包含进程启动、加载权重和一次前向。
+重新训练可从 [Stage 1 入口](scripts/train.py)和 [Stage 2 入口](scripts/train_stage2.py)开始，配置位于 [configs/](configs/)。复跑时为训练指定新的输出目录，以保留随仓库发布的权重。

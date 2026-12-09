@@ -1,0 +1,16 @@
+model:
+  target: gesture_control.models.gesture_mlp:MLPClassifier
+  kwargs: {}
+data_root: /root/autodl-tmp/gesture-control/data/jester_subset
+output_dir: /root/autodl-tmp/gesture-control/artifacts/results/gesture_mlp
+batch_size: 64
+num_workers: 0
+frame_batch_size: 64
+learning_rate: 0.0003
+weight_decay: 0.01
+epochs: 80
+patience: 10
+max_grad_norm: 1.0
+seed: 42
+amp: true
+device: auto

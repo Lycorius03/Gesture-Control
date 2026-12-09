@@ -14,9 +14,8 @@ from torchvision.transforms import v2
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.dataset import JesterDataset
-from gesture_control.data.loaders import JesterDataLoaders
-from gesture_control.data.transforms import VideoPreprocessor
+from gesture_recognition.data.dataset import JesterDataset, jester_loader
+from gesture_recognition.data.transforms import VideoPreprocessor
 
 
 class PreprocessingTests(unittest.TestCase):
@@ -76,18 +75,6 @@ class PreprocessingTests(unittest.TestCase):
 
             self.assertTrue(torch.equal(first, second))
 
-    def test_normalization(self):
-        for value in (0, 255):
-            video = tv_tensors.Video(torch.full((16, 3, 240, 320), value, dtype=torch.uint8))
-            output = VideoPreprocessor()(video)
-            expected = (
-                value / 255 - torch.tensor(VideoPreprocessor.MEAN)
-            ) / torch.tensor(
-                VideoPreprocessor.STD,
-            )
-            torch.testing.assert_close(output[0, :, 0, 0], expected)
-            self.assertTrue(torch.isfinite(output).all())
-
     def test_clip_augmentation_consistency(self):
         frame = torch.randint(0, 256, (1, 3, 240, 320), dtype=torch.uint8)
         video = tv_tensors.Video(frame.repeat(16, 1, 1, 1))
@@ -108,7 +95,7 @@ class PreprocessingTests(unittest.TestCase):
         torch.manual_seed(4)
         self.assertFalse(torch.equal(output, preprocess(video)))
 
-    def test_eval_resizes_short_side_and_center_crops(self):
+    def test_eval_center_crop_and_normalization(self):
         frame = torch.arange(320, dtype=torch.int64).remainder(256).to(torch.uint8)
         video = tv_tensors.Video(frame.expand(16, 3, 256, 320).clone())
         output = VideoPreprocessor()(video)
@@ -118,18 +105,16 @@ class PreprocessingTests(unittest.TestCase):
         torch.testing.assert_close(output, (expected - mean) / std)
 
     def test_sampler_and_partial_batch(self):
-        loaders = JesterDataLoaders(self.root, batch_size=2)
-
         for split in ("train", "validation", "test"):
-            loader = loaders.loader(split)
+            loader = jester_loader(self.root, split, batch_size=2)
             kind = RandomSampler if split == "train" else SequentialSampler
             self.assertIsInstance(loader.sampler, kind)
             sizes = [len(labels) for _, labels in loader]
             self.assertEqual(sizes, [2, 1])
-        self.assertEqual(JesterDataLoaders(self.root).loader("train").batch_size, 64)
+        self.assertEqual(jester_loader(self.root, "train").batch_size, 64)
 
     def test_windows_worker(self):
-        loader = JesterDataLoaders(self.root, batch_size=2, num_workers=1).loader("test")
+        loader = jester_loader(self.root, "test", batch_size=2, num_workers=1)
         images, labels = next(iter(loader))
         self.assertEqual(images.shape, (2, 16, 3, 224, 224))
         self.assertEqual(labels.tolist(), [5, 5])

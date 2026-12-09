@@ -9,8 +9,8 @@ import torch
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.ipn_hand import CLASSES, iter_clips, sample_frames
-from gesture_control.evaluation.ipn_hand import compute_metrics, probabilities
+from gesture_recognition.data.ipn_hand import CLASSES, iter_clips, sample_frames
+from gesture_recognition.evaluation.ipn_hand import IPNHandMetrics, probabilities
 
 
 class IndexedCapture:
@@ -36,7 +36,7 @@ class IPNHandEvaluationTests(unittest.TestCase):
             {"sample_id": "clip:2-4", "video_path": "clip.avi", "start_frame": 2, "end_frame": 4},
             {"sample_id": "clip:5-20", "video_path": "clip.avi", "start_frame": 5, "end_frame": 20},
         ]
-        with patch("gesture_control.data.ipn_hand.open_video", return_value=capture) as open_video:
+        with patch("gesture_recognition.data.ipn_hand.open_video", return_value=capture) as open_video:
             clips = list(iter_clips(Path("ipn"), segments))
         open_video.assert_called_once_with(Path("ipn/clip.avi"))
         self.assertTrue(capture.released)
@@ -66,10 +66,10 @@ class IPNHandEvaluationTests(unittest.TestCase):
     def test_nftr_uses_only_true_non_commands(self):
         targets = [*CLASSES, "non_command", "swipe_up"]
         predictions = [*CLASSES, "swipe_up", "non_command"]
-        metrics = compute_metrics([
-            {"true_label": target, "predicted_label": prediction}
-            for target, prediction in zip(targets, predictions)
-        ])
+        metrics = IPNHandMetrics.compute(
+            [CLASSES.index(label) for label in targets],
+            [CLASSES.index(label) for label in predictions],
+        )
         self.assertEqual(metrics["negative_samples"], 2)
         self.assertEqual(metrics["negative_ftr"], 0.5)
         self.assertEqual(metrics["balanced_accuracy"], 0.8)

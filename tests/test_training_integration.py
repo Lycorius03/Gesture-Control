@@ -11,10 +11,10 @@ from torchvision import tv_tensors
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 
-from gesture_control.data.transforms import VideoPreprocessor
-from gesture_control.features import MobileNetFeatureExtractor
-from gesture_control.training import Trainer, TrainingConfig
-from gesture_control.training.runtime import Reproducibility
+from gesture_recognition.data.transforms import VideoPreprocessor
+from gesture_recognition.features import MobileNetFeatureExtractor
+from gesture_recognition.training import Trainer, TrainingConfig
+from gesture_recognition.training.runtime import Reproducibility
 
 
 class TrainingIntegrationTests(unittest.TestCase):

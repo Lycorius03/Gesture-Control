@@ -1,30 +1,47 @@
-# Gesture Control
+# Dynamic Gesture Recognition and Web Control
 
-[简体中文](README.md) · English
+[简体中文](README.md)
 
-This project classifies Jester video clips into six classes: scroll up, scroll down, zoom in, zoom out, no gesture, and other. GestureMLP and GestureFormer share a frozen MobileNetV3-Small feature extractor and take 16 frames per clip. The project includes training and offline evaluation.
+The system recognizes six actions in short video clips: swipe up, swipe down, zoom in, zoom out, no gesture, and other. A local Streamlit demo turns the two swipe gestures into page scrolling. The project compares GestureMLP with GestureFormer on the same inputs to study the effect of temporal modeling.
 
-## Setup and data
+## Run the demo
 
-Run these commands from the project root.
+Run these commands from the repository root. Skip the first command if the `gesture-control` environment already exists.
 
 ```bash
 conda env create -f environment.yml
 conda activate gesture-control
+python -m pip install -r streamlit_demo/requirements.txt
+python -m streamlit run streamlit_demo/app.py
 ```
 
-Extract the Jester V1 frames into `data/20bn-jester-v1/`. Put the official label files `labels.csv`, `train.csv`, `validation.csv`, `test.csv`, and `test-answers.csv` in `data/jester_labels/`. If `data/jester_subset/` is absent, build it with the command below. It preserves the official splits and contains 8,000 training, 1,000 validation, and 1,000 test clips.
+Open the [local dashboard](http://127.0.0.1:8501) to explore the models, results, and inference benchmarks. On a Windows computer with a connected camera, enable the gesture control switch. Swipe up to scroll down or swipe down to scroll up.
+
+## Method and results
+
+The system uniformly samples 16 frames per clip and encodes each frame with a frozen MobileNetV3-Small. GestureMLP flattens the frame features before classification. GestureFormer models their temporal relationships with learned position embeddings and self-attention. Both models train on a Jester subset first, then continue training on the expanded split.
+
+The table compares Stage 2 checkpoints on the same 14,727 Jester test clips using CUDA BF16 AMP. The number after GestureFormer is its attention dropout.
+
+| Model | Accuracy | Macro-F1 |
+| --- | ---: | ---: |
+| GestureMLP | 76.49% | 71.30% |
+| GestureFormer 0.0 | **84.17%** | **80.77%** |
+| GestureFormer 0.05 | 83.67% | 80.37% |
+
+Other experiments cover [frame-order ablation](artifacts/results/evaluation/temporal_ablation.csv), [cross-dataset evaluation on IPN-Hand](artifacts/results/evaluation/metrics.csv), and [CPU and GPU inference benchmarks](artifacts/results/evaluation/benchmark.csv).
+
+## Checkpoints and reproduction
+
+The repository includes three `best.pth` checkpoints per stage, selected by validation Macro-F1. The live demo uses [Stage 2 GestureFormer 0.0](artifacts/results/stage2_full_jester_15ep/gesture_former_0_0/best.pth).
+
+- [Stage 1](artifacts/results) · `gesture_mlp`, `gesture_former_0_0`, and `gesture_former_0_05`
+- [Stage 2](artifacts/results/stage2_full_jester_15ep) · The same three models, trained for another 15 epochs
+
+To rerun evaluation with the published weights, prepare `data/jester_subset/`, `data/jester_stage2/`, `data/ipn-hand/`, and the IPN-Hand clip index at `artifacts/results/ipn_hand/index/manifest.csv`. See [evaluate.yaml](configs/evaluate.yaml) for evaluation settings.
 
 ```bash
-python scripts/build_subset.py
+python scripts/evaluate.py --output artifacts/results/evaluation_rerun
 ```
 
-## Training and evaluation
-
-```bash
-python scripts/train.py --config configs/train.yaml
-python scripts/train.py --config configs/train_former.yaml
-python scripts/evaluate.py --config configs/evaluate.yaml
-```
-
-The training commands run GestureMLP and GestureFormer, respectively, and save the best checkpoints by validation Macro-F1. Evaluation defaults to the GestureMLP checkpoint and validation split. Use `--checkpoint` to select another checkpoint. Set `split: test` in the [evaluation config](configs/evaluate.yaml) to evaluate the test split. Outputs are saved under `artifacts/results/`.
+The training entry points are [Stage 1](scripts/train.py) and [Stage 2](scripts/train_stage2.py), with settings in [configs/](configs/). Use fresh output directories for training reruns to preserve the published checkpoints.
