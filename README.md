@@ -30,8 +30,16 @@ python -m streamlit run streamlit_demo/app.py
 | GestureFormer 0.05 | 83.67% | 80.37% |
 
 - **时序消融**比较同一批 Jester 片段的三种帧顺序。Stage 2 GestureFormer 0.0 的 Macro-F1 在原始、随机打乱（10 次平均）和逆序输入下分别为 80.77%、62.24% 和 40.01%。[完整消融数据](artifacts/results/evaluation/temporal_ablation.csv)
+
+  ![Jester 时序消融对比图](artifacts/results/evaluation/figures/temporal-ablation.png)
+
 - **跨数据集评估**将 Stage 2 GestureFormer 0.0 直接用于 IPN-Hand 的 5,560 段有效片段，五分类 Accuracy 为 54.48%，Macro-F1 为 34.51%。[完整分类指标](artifacts/results/evaluation/metrics.csv)
+
+  ![IPN-Hand 跨数据集评估对比图](artifacts/results/evaluation/figures/ipn-hand.png)
+
 - **推理性能**使用演示所用的 Stage 2 GestureFormer 0.0，记为 `Gestrueformer`。完整模型的单片段 FP32 平均前向延迟为 GPU 9.437 ms、CPU 32.843 ms（4 线程）。[完整 CPU/GPU 测速数据](artifacts/results/evaluation/benchmark.csv)
+
+  ![CPU 和 GPU 的 FP32 推理延迟与吞吐量对比图](artifacts/results/evaluation/figures/inference-performance.png)
 
 ## 权重与实验复现
 
