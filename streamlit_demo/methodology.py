@@ -16,28 +16,23 @@ def insert_figure(filename, description):
 
 def datasets():
     st.header("数据集与任务定义")
-    has_jester_labels = all((path / "labels" / f"{split}.csv").is_file()
-                            for path in DATASETS.values() for split in SPLITS)
-    ipn_manifest = RESULTS / "ipn_hand/index/manifest.csv"
+    counts = {stage: {split: len(csv(path / "labels" / f"{split}.csv")) for split in SPLITS}
+              for stage, path in DATASETS.items()}
+    ipn = csv(RESULTS / "ipn_hand/index/manifest.csv")
     one, two = st.columns(2)
     with one, card("jester"):
         st.subheader("20BN-Jester")
         st.write("按官方分区训练和测试。Stage 1 使用子集，Stage 2 扩大训练集。")
-        if has_jester_labels:
-            counts = {stage: {split: len(csv(path / "labels" / f"{split}.csv")) for split in SPLITS}
-                      for stage, path in DATASETS.items()}
-            table = pd.DataFrame(counts).rename(index=SPLITS, columns={1: "Stage 1", 2: "Stage 2"}).T
-            table["总计"] = table.sum(axis=1)
-            st.table(table.style.format("{:,}"))
+        table = pd.DataFrame(counts).rename(index=SPLITS, columns={1: "Stage 1", 2: "Stage 2"}).T
+        table["总计"] = table.sum(axis=1)
+        st.table(table.style.format("{:,}"))
     with two, card("ipn"):
         st.subheader("IPN-Hand")
         st.write("用于零样本评估，包含四种目标手势和一个合并后的非目标类别。")
-        if ipn_manifest.is_file():
-            ipn = csv(ipn_manifest)
-            counts_ipn = ipn.official_split.value_counts()
-            st.metric("有效评估片段", f"{len(ipn):,}",
-                      help=f"IPN-Hand 官方 Train {counts_ipn.get('train', 0):,} 段，"
-                           f"Test {counts_ipn.get('test', 0):,} 段。两部分均用于外部评估。")
+        counts_ipn = ipn.official_split.value_counts()
+        st.metric("有效评估片段", f"{len(ipn):,}",
+                  help=f"IPN-Hand 官方 Train {counts_ipn.get('train', 0):,} 段，"
+                       f"Test {counts_ipn.get('test', 0):,} 段。两部分均用于外部评估。")
     with card("mapping"):
         st.subheader("Jester 类别映射")
         st.write("Jester 的 27 个原始类别归并为项目的 6 类。")
@@ -50,8 +45,7 @@ def datasets():
                       "Sliding Two Fingers Left、Sliding Two Fingers Right、Rolling Hand Forward、Rolling Hand Backward、"
                       "Turning Hand Clockwise、Turning Hand Counterclockwise、Thumb Up、Thumb Down、Shaking Hand、"
                       "Stop Sign、Drumming Fingers、Doing other things。")
-    if has_jester_labels:
-        distribution()
+    distribution()
 
 
 @st.fragment
@@ -81,12 +75,10 @@ def preprocessing():
     st.header("数据预处理")
     with card("sampling"):
         st.markdown("### 均匀采样 16 帧", help="训练时，同一片段的所有帧共享旋转、裁剪、翻转、颜色抖动和灰度转换的随机设置。")
-        root = DATASETS[2]
-        if (root / "labels/test.csv").is_file() and (root / "sampling.csv").is_file():
-            indices, video, label, frames = sample_sequence()
-            cells = "".join(f"<span>{index:02d}</span>" for index in indices)
-            st.write(f"例如，Jester 的 {label} 片段（视频 {video}）从 {frames} 帧中选取以下帧。")
-            st.html(f'<div class="frame-strip">{cells}</div>')
+        indices, video, label, frames = sample_sequence()
+        cells = "".join(f"<span>{index:02d}</span>" for index in indices)
+        st.write(f"例如，Jester 的 {label} 片段（视频 {video}）从 {frames} 帧中选取以下帧。")
+        st.html(f'<div class="frame-strip">{cells}</div>')
         st.write("采样保留首尾帧。每帧经过缩放、中心裁剪和 ImageNet 归一化后送入模型。")
 
 

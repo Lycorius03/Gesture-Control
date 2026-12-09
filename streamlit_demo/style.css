@@ -36,3 +36,4 @@
   .hero { grid-template-columns: 1fr; padding-top: 1.3rem; }
   .frame-strip { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+

@@ -6,7 +6,7 @@
 
 ## 运行演示
 
-在仓库根目录执行。已有 `gesture-control` 环境时可跳过第一行。
+在保存了实验记录的本机，从仓库根目录执行。展示读取 `data/` 中的数据清单和 `artifacts/results/` 中的训练、评估记录。已有 `gesture-control` 环境时可跳过第一行。
 
 ```bash
 conda env create -f environment.yml
@@ -29,7 +29,7 @@ python -m streamlit run streamlit_demo/app.py
 | GestureFormer 0.0 | **84.17%** | **80.77%** |
 | GestureFormer 0.05 | 83.67% | 80.37% |
 
-实验还包括 [帧顺序消融](artifacts/results/evaluation/temporal_ablation.csv)、[IPN-Hand 跨数据集评估](artifacts/results/evaluation/metrics.csv)和 [CPU/GPU 推理测速](artifacts/results/evaluation/benchmark.csv)。
+实验还比较了原始、打乱和逆序的帧输入，使用 IPN-Hand 检验跨数据集泛化，并测量了 CPU 和 GPU 的推理开销。
 
 ## 权重与实验复现
 

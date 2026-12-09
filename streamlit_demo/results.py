@@ -4,7 +4,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from data import (
-    BASELINE, CLASSES, CLASS_LABELS, EVALUATION, IPN_CLASSES, MODELS, PRECISIONS, TESTS,
+    BASELINE, CLASSES, CLASS_LABELS, IPN_CLASSES, MODELS, PRECISIONS, TESTS,
     class_scores, confusion, csv, curves, evaluation, metrics as scores, run_dir,
 )
 from efficiency import render_efficiency
@@ -21,8 +21,7 @@ MACRO = "Macro-average"
 
 def overall(summary):
     st.header("总体分类性能")
-    fields = {value: label for label, value in CORE.items() if value in summary}
-    all_scores = summary[list(fields)].rename(columns=fields)
+    all_scores = summary[list(CORE.values())].rename(columns={value: label for label, value in CORE.items()})
     grouped = all_scores.iloc[:, :5].reset_index().melt(id_vars="model", var_name="metric", value_name="score")
     left, right = st.columns(2)
     with left:
@@ -184,19 +183,16 @@ def temporal_chart(temporal):
 
 def cross_dataset(stage, precision, cross):
     st.header("跨数据集泛化评估")
-    summary = scores(stage, "ipn_hand")
-    st.write(f"用 Jester 训练的模型直接识别 IPN-Hand 的 {summary.samples.iloc[0]:,} 个有效片段。")
-    fields = {"macro_roc_auc_ovr": "Macro ROC-AUC"}
-    if cross is not None:
-        summary = summary.assign(macro_ap={name: cross[name][MACRO]["ap"] for name in MODELS})
-        fields["macro_ap"] = "Macro AP"
-    frame = summary[list(fields)].rename(columns=fields).reset_index().melt(
-        id_vars="model", var_name="指标", value_name="score")
+    metrics = scores(stage, "ipn_hand")
+    st.write(f"用 Jester 训练的模型直接识别 IPN-Hand 的 {metrics.samples.iloc[0]:,} 个有效片段。")
+    frame = pd.DataFrame([
+        {"model": model, "指标": label, "score": cross[model][MACRO][field]}
+        for model in MODELS for label, field in [("Macro ROC-AUC", "auc"), ("Macro AP", "ap")]
+    ])
     chart(bars(frame, "指标", "score", number=".4f"), "Jester → IPN-Hand", y="Score", percent=True,
           help=f"Stage {stage} 检查点，CUDA {PRECISIONS[precision]}。合用 IPN 官方 Train 与 Test 的有效片段。"
                "按物理方向对齐四类目标手势，合并无手势与其他类的 Softmax 概率后进行五类 OvR 评估。")
-    if cross is not None:
-        curve_pair(cross, prefix="ipn", classes=IPN_CLASSES, show_zoom=False)
+    curve_pair(cross, prefix="ipn", classes=IPN_CLASSES, show_zoom=False)
 
 
 def radar(summary, temporal, cross):
@@ -228,14 +224,12 @@ def render_results():
     model = three.selectbox("指标卡模型", list(MODELS), index=1, format_func=MODELS.get)
     summary = scores(stage, dataset).copy()
     precision = summary.precision.iloc[0]
-    has_predictions = (EVALUATION / "predictions.csv").is_file()
-    profiles = curves(stage, dataset, precision) if has_predictions else None
+    profiles = curves(stage, dataset, precision)
     matrices = {name: confusion(stage, dataset, name, precision) for name in MODELS}
     per_class = pd.concat([class_scores(matrix).assign(model=name) for name, matrix in matrices.items()])
     per_class["类别"] = per_class.index.map(CLASS_LABELS)
     summary["specificity"] = per_class.groupby("model")["Specificity"].mean()
-    if profiles is not None:
-        summary["macro_ap"] = {name: profiles[name][MACRO]["ap"] for name in MODELS}
+    summary["macro_ap"] = {name: profiles[name][MACRO]["ap"] for name in MODELS}
     row = summary.loc[model]
     delta = (row.macro_f1 - summary.loc[BASELINE, "macro_f1"]) * 100
     context = f"{TESTS[dataset]}共 {int(row.samples):,} 段，使用 CUDA {PRECISIONS[precision]} 评估。"
@@ -247,19 +241,17 @@ def render_results():
     ])
     overall(summary)
     history_and_transfer(stage, dataset)
-    if profiles is not None:
-        st.header("ROC 与 P-R 曲线")
-        curve_pair(profiles, prefix="jester", classes=CLASSES)
+    st.header("ROC 与 P-R 曲线")
+    curve_pair(profiles, prefix="jester", classes=CLASSES)
     error_analysis(matrices, per_class, model)
     temporal = evaluation("temporal_ablation").query(
         "checkpoint_stage == @stage and dataset == @dataset and precision == @precision "
         "and condition != 'shuffle'"
     )
     temporal_chart(temporal)
-    cross = curves(stage, "ipn_hand", precision) if has_predictions else None
+    cross = curves(stage, "ipn_hand", precision)
     cross_dataset(stage, precision, cross)
-    if cross is not None:
-        radar(summary, temporal, cross)
+    radar(summary, temporal, cross)
 
 
 st.title("实验结果")

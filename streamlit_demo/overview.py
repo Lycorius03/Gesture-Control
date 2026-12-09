@@ -1,6 +1,8 @@
+from pathlib import Path
+
 import streamlit as st
 
-from data import DEFAULT, MODELS, PRECISIONS, RESULTS, complexity, metrics as scores, timings
+from data import DEFAULT, MODELS, PRECISIONS, complexity, metrics as scores, timings
 from ui import metrics
 
 
@@ -31,7 +33,5 @@ metrics([
      f"{model} 的完整模型前向均值。{gpu.hardware}，FP32，Batch {int(gpu.batch_size)}。"),
 ])
 
-video = RESULTS.parent / "Gesture-control演示.mp4"
-if video.is_file():
-    st.header("操作演示")
-    st.video(video)
+st.header("操作演示")
+st.video(Path(__file__).resolve().parents[1] / "artifacts" / "Gesture-control演示.mp4")
